@@ -5,9 +5,9 @@ using LinearAlgebra: norm
 using Random: shuffle!
 using StaticArrays
 
-include("Containers.jl")
-include("Tracer.jl")  
-include("Stream.jl")  
+include("containers.jl")
+include("tracer.jl")
+include("stream.jl")
 
 export evenstream                                     # high-level entry point
 export colorize, streamarrows                         # post-processing
