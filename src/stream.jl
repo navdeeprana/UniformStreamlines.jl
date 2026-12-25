@@ -1,4 +1,3 @@
-
 """
     evenstream(axs::NTuple{D,AbstractVector}, fns::NTuple{D,F};              kwargs...) where {D,F<:Function} -> StreamlineData{D}
     evenstream(axs::NTuple{D,AbstractVector}, fn;                             kwargs...) -> StreamlineData{D}
@@ -109,26 +108,35 @@ arrows = streamarrows(result; every=15)
 #   fn(p::SVector{D,Float64})        — single-vector form (preferred)
 #   fn(x₁, x₂, …, xD)               — separate scalar coordinates
 # ──────────────────────────────────────────────────────────────────────────────
-function make_field_fn(fn::F, ::Val{D}, lower::AbstractVector) where {D,F}
-    seed = SVector{D,Float64}(ntuple(i -> lower[i], Val(D)))
+function make_field_fn(fn::F, ::Val{D}, lower::AbstractVector) where {D, F}
+    seed = SVector{D, Float64}(ntuple(i -> lower[i], Val(D)))
     if applicable(fn, seed)
         sample = fn(seed)
-        length(sample) == D || throw(ArgumentError(
-            "fn must return a $D-element iterable; got length $(length(sample))"))
-        return p -> (r = fn(SVector{D,Float64}(ntuple(j -> p[j], Val(D)))); SVector{D,Float64}(ntuple(i -> @inbounds(r[i]), Val(D))))
+        length(sample) == D || throw(
+            ArgumentError(
+                "fn must return a $D-element iterable; got length $(length(sample))"
+            )
+        )
+        return p -> (r = fn(SVector{D, Float64}(ntuple(j -> p[j], Val(D)))); SVector{D, Float64}(ntuple(i -> @inbounds(r[i]), Val(D))))
     else
         scalars = ntuple(i -> lower[i], Val(D))
-        applicable(fn, scalars...) || throw(ArgumentError(
-            "fn is not callable with a single SVector{$D,Float64} argument or $D separate " *
-            "Float64 scalar arguments. Ensure fn(p) or fn(x₁,…,x$D) is defined."))
+        applicable(fn, scalars...) || throw(
+            ArgumentError(
+                "fn is not callable with a single SVector{$D,Float64} argument or $D separate " *
+                    "Float64 scalar arguments. Ensure fn(p) or fn(x₁,…,x$D) is defined."
+            )
+        )
         sample = fn(scalars...)
-        length(sample) == D || throw(ArgumentError(
-            "fn must return a $D-element iterable; got length $(length(sample))"))
-        return p -> (r = fn(ntuple(j -> p[j], Val(D))...); SVector{D,Float64}(ntuple(i -> @inbounds(r[i]), Val(D))))
+        length(sample) == D || throw(
+            ArgumentError(
+                "fn must return a $D-element iterable; got length $(length(sample))"
+            )
+        )
+        return p -> (r = fn(ntuple(j -> p[j], Val(D))...); SVector{D, Float64}(ntuple(i -> @inbounds(r[i]), Val(D))))
     end
 end
 
-function evenstream(axs::NTuple{D,AbstractVector}, fns::NTuple{D,Function}; kwargs...) where D
+function evenstream(axs::NTuple{D, AbstractVector}, fns::NTuple{D, Function}; kwargs...) where {D}
     lower = Float64[minimum(ax) for ax in axs]
     upper = Float64[maximum(ax) for ax in axs]
     field = p -> (args = ntuple(j -> p[j], Val(D)); SVector(ntuple(i -> fns[i](args...), Val(D))))
@@ -136,7 +144,7 @@ function evenstream(axs::NTuple{D,AbstractVector}, fns::NTuple{D,Function}; kwar
     return StreamlineData{D}(paths, lower, upper, field)
 end
 
-function evenstream(axs::NTuple{D,AbstractVector}, fn::F; kwargs...) where {D,F}
+function evenstream(axs::NTuple{D, AbstractVector}, fn::F; kwargs...) where {D, F}
     lower = Float64[minimum(ax) for ax in axs]
     upper = Float64[maximum(ax) for ax in axs]
     field = make_field_fn(fn, Val(D), lower)
@@ -144,15 +152,18 @@ function evenstream(axs::NTuple{D,AbstractVector}, fn::F; kwargs...) where {D,F}
     return StreamlineData{D}(paths, lower, upper, field)
 end
 
-function evenstream(axs::NTuple{D,AbstractVector}, arrs::NTuple{D,AbstractArray{<:Real}}; kwargs...) where D
+function evenstream(axs::NTuple{D, AbstractVector}, arrs::NTuple{D, AbstractArray{<:Real}}; kwargs...) where {D}
     expected = Tuple(length(ax) for ax in axs)
     for (k, A) in enumerate(arrs)
-        size(A) == expected || throw(ArgumentError(
-            "Component $k has size $(size(A)); expected $expected"))
+        size(A) == expected || throw(
+            ArgumentError(
+                "Component $k has size $(size(A)); expected $expected"
+            )
+        )
     end
     lower = Float64[minimum(ax) for ax in axs]
     upper = Float64[maximum(ax) for ax in axs]
-    itps  = map(A -> linear_interp(axs, A), arrs)
+    itps = map(A -> linear_interp(axs, A), arrs)
     field = p -> SVector(ntuple(i -> itps[i](p), Val(D)))
     paths = stream(Val(D), lower, upper, field; kwargs...)
     return StreamlineData{D}(paths, lower, upper, field)
@@ -163,8 +174,10 @@ end
 # evenstream — 2-D helpers
 # ──────────────────────────────────────────────────────────────────────────────
 
-function evenstream(xs::AbstractVector, ys::AbstractVector,
-                    ufn, vfn; kwargs...)
+function evenstream(
+        xs::AbstractVector, ys::AbstractVector,
+        ufn, vfn; kwargs...
+    )
     lower = [Float64(minimum(xs)), Float64(minimum(ys))]
     upper = [Float64(maximum(xs)), Float64(maximum(ys))]
     field = p -> (args = ntuple(j -> p[j], Val(2)); SVector(ufn(args...), vfn(args...)))
@@ -172,8 +185,10 @@ function evenstream(xs::AbstractVector, ys::AbstractVector,
     return StreamlineData{2}(paths, lower, upper, field)
 end
 
-function evenstream(xs::AbstractVector, ys::AbstractVector,
-                    fn::F; kwargs...) where F
+function evenstream(
+        xs::AbstractVector, ys::AbstractVector,
+        fn::F; kwargs...
+    ) where {F}
     lower = [Float64(minimum(xs)), Float64(minimum(ys))]
     upper = [Float64(maximum(xs)), Float64(maximum(ys))]
     field = make_field_fn(fn, Val(2), lower)
@@ -182,16 +197,18 @@ function evenstream(xs::AbstractVector, ys::AbstractVector,
 end
 
 # 2-D, grid data
-function evenstream(xs::AbstractVector, ys::AbstractVector,
-                    U::AbstractMatrix{<:Real}, V::AbstractMatrix{<:Real}; kwargs...)
+function evenstream(
+        xs::AbstractVector, ys::AbstractVector,
+        U::AbstractMatrix{<:Real}, V::AbstractMatrix{<:Real}; kwargs...
+    )
     @assert size(U) == (length(xs), length(ys)) "U must be size (length(xs), length(ys)) = ($(length(xs)), $(length(ys))); got $(size(U))"
     @assert size(V) == size(U) "V must be same size as U"
-    lower  = Float64[minimum(xs), minimum(ys)]
-    upper  = Float64[maximum(xs), maximum(ys)]
-    u_itp  = linear_interp((xs, ys), U)
-    v_itp  = linear_interp((xs, ys), V)
-    field  = p -> SVector(u_itp(p), v_itp(p))
-    paths  = stream(Val(2), lower, upper, field; kwargs...)
+    lower = Float64[minimum(xs), minimum(ys)]
+    upper = Float64[maximum(xs), maximum(ys)]
+    u_itp = linear_interp((xs, ys), U)
+    v_itp = linear_interp((xs, ys), V)
+    field = p -> SVector(u_itp(p), v_itp(p))
+    paths = stream(Val(2), lower, upper, field; kwargs...)
     return StreamlineData{2}(paths, lower, upper, field)
 end
 
@@ -200,8 +217,10 @@ end
 # evenstream — 3-D helpers
 # ──────────────────────────────────────────────────────────────────────────────
 
-function evenstream(xs::AbstractVector, ys::AbstractVector, zs::AbstractVector,
-                    ufn, vfn, wfn; kwargs...)
+function evenstream(
+        xs::AbstractVector, ys::AbstractVector, zs::AbstractVector,
+        ufn, vfn, wfn; kwargs...
+    )
     lower = Float64[minimum(xs), minimum(ys), minimum(zs)]
     upper = Float64[maximum(xs), maximum(ys), maximum(zs)]
     field = p -> (args = ntuple(j -> p[j], Val(3)); SVector(ufn(args...), vfn(args...), wfn(args...)))
@@ -209,8 +228,10 @@ function evenstream(xs::AbstractVector, ys::AbstractVector, zs::AbstractVector,
     return StreamlineData{3}(paths, lower, upper, field)
 end
 
-function evenstream(xs::AbstractVector, ys::AbstractVector, zs::AbstractVector,
-                    fn::F; kwargs...) where F
+function evenstream(
+        xs::AbstractVector, ys::AbstractVector, zs::AbstractVector,
+        fn::F; kwargs...
+    ) where {F}
     lower = Float64[minimum(xs), minimum(ys), minimum(zs)]
     upper = Float64[maximum(xs), maximum(ys), maximum(zs)]
     field = make_field_fn(fn, Val(3), lower)
@@ -219,20 +240,22 @@ function evenstream(xs::AbstractVector, ys::AbstractVector, zs::AbstractVector,
 end
 
 # 3-D, grid data
-function evenstream(xs::AbstractVector, ys::AbstractVector, zs::AbstractVector,
-                    U::AbstractArray{<:Real,3}, V::AbstractArray{<:Real,3},
-                    W::AbstractArray{<:Real,3}; kwargs...)
+function evenstream(
+        xs::AbstractVector, ys::AbstractVector, zs::AbstractVector,
+        U::AbstractArray{<:Real, 3}, V::AbstractArray{<:Real, 3},
+        W::AbstractArray{<:Real, 3}; kwargs...
+    )
     expected = (length(xs), length(ys), length(zs))
     @assert size(U) == expected "U must be size $(expected); got $(size(U))"
     @assert size(V) == expected "V must be same size as U"
     @assert size(W) == expected "W must be same size as U"
-    lower  = Float64[minimum(xs), minimum(ys), minimum(zs)]
-    upper  = Float64[maximum(xs), maximum(ys), maximum(zs)]
-    u_itp  = linear_interp((xs, ys, zs), U)
-    v_itp  = linear_interp((xs, ys, zs), V)
-    w_itp  = linear_interp((xs, ys, zs), W)
-    field  = p -> [u_itp(p), v_itp(p), w_itp(p)]
-    paths  = stream(Val(3), lower, upper, field; kwargs...)
+    lower = Float64[minimum(xs), minimum(ys), minimum(zs)]
+    upper = Float64[maximum(xs), maximum(ys), maximum(zs)]
+    u_itp = linear_interp((xs, ys, zs), U)
+    v_itp = linear_interp((xs, ys, zs), V)
+    w_itp = linear_interp((xs, ys, zs), W)
+    field = p -> [u_itp(p), v_itp(p), w_itp(p)]
+    paths = stream(Val(3), lower, upper, field; kwargs...)
     return StreamlineData{3}(paths, lower, upper, field)
 end
 
@@ -286,9 +309,9 @@ streamlines!(ax, str; color=c)
 ```
 """
 function colorize(data::StreamlineData, f)
-    fn    = resolve_color_fn(f)
+    fn = resolve_color_fn(f)
     field = data.field
-    c = [fn(p,field(p)) for p in eachcol(data.paths)]
+    c = [fn(p, field(p)) for p in eachcol(data.paths)]
     return c
 end
 
@@ -351,7 +374,7 @@ arrows = streamarrows(result; every=15, scale=0.05)
 arrows = streamarrows(result; spacing=0.3, scale=0.05)
 ```
 """
-function streamarrows(data::StreamlineData{D}; every::Int=10, spacing::Union{Nothing,Real}=nothing, scale::Real=1.0) where D
+function streamarrows(data::StreamlineData{D}; every::Int = 10, spacing::Union{Nothing, Real} = nothing, scale::Real = 1.0) where {D}
     if spacing !== nothing
         return _streamarrows_arclength(data, Float64(spacing), Float64(scale))
     else
@@ -361,15 +384,15 @@ end
 
 # ── Vertex-based placement (original algorithm) ──────────────────────────────
 
-function _streamarrows_vertex(data::StreamlineData{D}, every::Int, scale::Float64) where D
-    paths  = data.paths
-    field  = data.field
-    N      = size(paths, 2)
+function _streamarrows_vertex(data::StreamlineData{D}, every::Int, scale::Float64) where {D}
+    paths = data.paths
+    field = data.field
+    N = size(paths, 2)
 
-    pts    = Vector{Float64}[]
-    vecs   = Vector{Float64}[]
+    pts = Vector{Float64}[]
+    vecs = Vector{Float64}[]
     speeds = Float64[]
-    idxs   = Int[]
+    idxs = Int[]
 
     seg_idx = 0
     for i in 1:N
@@ -381,11 +404,11 @@ function _streamarrows_vertex(data::StreamlineData{D}, every::Int, scale::Float6
         seg_idx += 1
 
         if seg_idx > 1 && i < N &&
-           !any(isnan, paths[:, i-1]) && 
-           !any(isnan, paths[:, i+1]) &&
-           seg_idx % every == 0
+                !any(isnan, paths[:, i - 1]) &&
+                !any(isnan, paths[:, i + 1]) &&
+                seg_idx % every == 0
 
-            tangent = paths[:, i+1] .- paths[:, i-1]
+            tangent = paths[:, i + 1] .- paths[:, i - 1]
             n = norm(tangent)
             push!(pts, p)
             push!(vecs, tangent .* (scale / n))
@@ -399,24 +422,26 @@ end
 
 # ── Arc-length-based placement ───────────────────────────────────────────────
 
-function _streamarrows_arclength(data::StreamlineData{D}, spacing::Float64, scale::Float64) where D
+function _streamarrows_arclength(data::StreamlineData{D}, spacing::Float64, scale::Float64) where {D}
     paths = data.paths
     field = data.field
-    N     = size(paths, 2)
+    N = size(paths, 2)
 
-    pts    = Vector{Float64}[]
-    vecs   = Vector{Float64}[]
+    pts = Vector{Float64}[]
+    vecs = Vector{Float64}[]
     speeds = Float64[]
-    idxs   = Int[]
+    idxs = Int[]
 
     # Collect segments (runs of non-NaN columns)
     seg_start = 0
-    for i in 1:N+1
+    for i in 1:(N + 1)
         is_nan = i > N || any(isnan, @view(paths[:, i]))
         if is_nan
             if seg_start > 0
-                _arclength_segment!(pts, vecs, speeds, idxs,
-                                    paths, field, seg_start, i - 1, spacing, scale)
+                _arclength_segment!(
+                    pts, vecs, speeds, idxs,
+                    paths, field, seg_start, i - 1, spacing, scale
+                )
                 seg_start = 0
             end
         else
@@ -429,9 +454,11 @@ function _streamarrows_arclength(data::StreamlineData{D}, spacing::Float64, scal
     return _pack_arrowdata(Val(D), pts, vecs, speeds, idxs)
 end
 
-function _arclength_segment!(pts, vecs, speeds, idxs,
-                             paths::Matrix{Float64}, field,
-                             i0::Int, i1::Int, spacing::Float64, scale::Float64)
+function _arclength_segment!(
+        pts, vecs, speeds, idxs,
+        paths::Matrix{Float64}, field,
+        i0::Int, i1::Int, spacing::Float64, scale::Float64
+    )
     n_seg = i1 - i0 + 1
     n_seg < 2 && return  # need at least 2 points for a tangent
 
@@ -439,7 +466,7 @@ function _arclength_segment!(pts, vecs, speeds, idxs,
     cumlen = Vector{Float64}(undef, n_seg)
     cumlen[1] = 0.0
     for k in 2:n_seg
-        cumlen[k] = cumlen[k-1] + norm(@view(paths[:, i0 + k - 1]) .- @view(paths[:, i0 + k - 2]))
+        cumlen[k] = cumlen[k - 1] + norm(@view(paths[:, i0 + k - 1]) .- @view(paths[:, i0 + k - 2]))
     end
 
     total = cumlen[end]
@@ -450,7 +477,7 @@ function _arclength_segment!(pts, vecs, speeds, idxs,
     n_arrows < 1 && return
     offset = (total - n_arrows * spacing) / 2 + spacing / 2
 
-    for a in 0:n_arrows-1
+    for a in 0:(n_arrows - 1)
         s_target = offset + a * spacing
 
         # Binary search for the segment containing s_target
@@ -479,23 +506,26 @@ function _arclength_segment!(pts, vecs, speeds, idxs,
         # Nearest vertex index in the original paths matrix
         push!(idxs, t < 0.5 ? i0 + lo - 1 : i0 + hi - 1)
     end
+    return
 end
 
 # ── Common packing helper ────────────────────────────────────────────────────
 
-function _pack_arrowdata(::Val{D}, pts, vecs, speeds, idxs) where D
+function _pack_arrowdata(::Val{D}, pts, vecs, speeds, idxs) where {D}
     M = length(pts)
     if M == 0
-        return ArrowData{D}(Matrix{Float64}(undef, D, 0),
-                            Matrix{Float64}(undef, D, 0),
-                            Float64[],
-                            Int[])
+        return ArrowData{D}(
+            Matrix{Float64}(undef, D, 0),
+            Matrix{Float64}(undef, D, 0),
+            Float64[],
+            Int[]
+        )
     end
     point_mat = Matrix{Float64}(undef, D, M)
-    vec_mat   = Matrix{Float64}(undef, D, M)
+    vec_mat = Matrix{Float64}(undef, D, M)
     for j in 1:M
         point_mat[:, j] = pts[j]
-        vec_mat[:,   j] = vecs[j]
+        vec_mat[:, j] = vecs[j]
     end
     return ArrowData{D}(point_mat, vec_mat, speeds, idxs)
 end

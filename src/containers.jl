@@ -15,13 +15,13 @@ Holds the output of `evenstream`. `D` is the spatial dimension.
   `streamarrows`.
 """
 struct StreamlineData{D}
-    paths  :: Matrix{Float64}
-    lower  :: Vector{Float64}
-    upper  :: Vector{Float64}
-    field  :: Function
+    paths::Matrix{Float64}
+    lower::Vector{Float64}
+    upper::Vector{Float64}
+    field::Function
 end
 
-function Base.show(io::IO, data::StreamlineData{D}) where D
+function Base.show(io::IO, data::StreamlineData{D}) where {D}
     ncols = size(data.paths, 2)
     nlines = count(i -> any(isnan, @view(data.paths[:, i])), 1:ncols)
     # If the last column isn't NaN, there's one more segment
@@ -31,7 +31,7 @@ function Base.show(io::IO, data::StreamlineData{D}) where D
     npts = ncols - (nlines > 0 ? nlines - 1 : 0)  # subtract NaN separators
     # Format domain
     bounds = join(["[$(data.lower[i]), $(data.upper[i])]" for i in 1:D], " × ")
-    print(io, "StreamlineData{$D}: $nlines streamlines, $npts points, domain $bounds")
+    return print(io, "StreamlineData{$D}: $nlines streamlines, $npts points, domain $bounds")
 end
 
 
@@ -50,8 +50,8 @@ Holds arrow glyphs computed by `streamarrows`.
   `StreamlineData.paths` matrix, so per-vertex color arrays can be subsampled.
 """
 struct ArrowData{D}
-    points  :: Matrix{Float64}
-    vectors :: Matrix{Float64}
-    speeds  :: Vector{Float64}
-    indices :: Vector{Int}
+    points::Matrix{Float64}
+    vectors::Matrix{Float64}
+    speeds::Vector{Float64}
+    indices::Vector{Int}
 end

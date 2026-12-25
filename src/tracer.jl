@@ -5,8 +5,10 @@ Compute the point where the segment `pin → pout` crosses the axis-aligned box
 `[lower, upper]` and write the result into `out`.
 Assumes `pin` is inside the box and `pout` is outside.
 """
-function box_intersection!(out::AbstractVector, pin::AbstractVector, pout::AbstractVector,
-                           lower::AbstractVector, upper::AbstractVector)
+function box_intersection!(
+        out::AbstractVector, pin::AbstractVector, pout::AbstractVector,
+        lower::AbstractVector, upper::AbstractVector
+    )
     t = Inf
     for i in eachindex(pin)
         di = pout[i] - pin[i]
@@ -29,13 +31,15 @@ Integrate a single streamline from `x0` into the pre-allocated buffer `verts`
 magnitude). `pos` and `x` are D-length working vectors. Returns the number of
 columns written.
 """
-function trace!(verts::Matrix{Float64}, pos::Vector{Float64}, x::Vector{Float64},
-                x0::AbstractVector, u::F,
-                stepsize::Float64, maxvert::Int,
-                lower::AbstractVector, upper::AbstractVector, sgn::Int) where F
+function trace!(
+        verts::Matrix{Float64}, pos::Vector{Float64}, x::Vector{Float64},
+        x0::AbstractVector, u::F,
+        stepsize::Float64, maxvert::Int,
+        lower::AbstractVector, upper::AbstractVector, sgn::Int
+    ) where {F}
     verts[:, 1] .= x0
 
-    for i in 1:maxvert-1
+    for i in 1:(maxvert - 1)
         vi = view(verts, :, i)
         pos .= vi
         v = u(pos)
@@ -46,7 +50,7 @@ function trace!(verts::Matrix{Float64}, pos::Vector{Float64}, x::Vector{Float64}
         # RK2 midpoint (unit-velocity steps for magnitude invariance)
         @. x = vi + sgn * (stepsize / 2) * v / nv
         if !all(j -> lower[j] <= x[j] <= upper[j], eachindex(x))
-            box_intersection!(view(verts, :, i+1), vi, x, lower, upper)
+            box_intersection!(view(verts, :, i + 1), vi, x, lower, upper)
             return i + 1
         end
 
@@ -57,10 +61,10 @@ function trace!(verts::Matrix{Float64}, pos::Vector{Float64}, x::Vector{Float64}
 
         @. x = vi + sgn * stepsize * vm / nvm
         if !all(j -> lower[j] <= x[j] <= upper[j], eachindex(x))
-            box_intersection!(view(verts, :, i+1), vi, x, lower, upper)
+            box_intersection!(view(verts, :, i + 1), vi, x, lower, upper)
             return i + 1
         end
-        verts[:, i+1] .= x
+        verts[:, i + 1] .= x
     end
     return maxvert
 end
@@ -90,35 +94,36 @@ separated by columns of `NaN`.
 | `min_length`       | `2`        | Discard streamlines with fewer than this many vertices.                     |
 | `stepsize`         | adaptive   | Arc-length step size (physical distance per integration step). Velocity is normalized internally, so this controls spatial resolution independent of field magnitude. Default: `min(norm(domain) / (10 × max_density × 10), 0.05)`. |
 """
-function stream(::Val{D}, lower::Vector{<:Real}, upper::Vector{<:Real}, u::F;
-                min_density = 4,
-                max_density = 10,
-                allow_collisions::Bool = false,
-                seeds::Union{Nothing, Tuple{Vararg{AbstractVector}}} = nothing,
-                min_length::Int = 2,
-                stepsize::Union{Nothing, Float64} = nothing
-                ) where {D, F}
+function stream(
+        ::Val{D}, lower::Vector{<:Real}, upper::Vector{<:Real}, u::F;
+        min_density = 4,
+        max_density = 10,
+        allow_collisions::Bool = false,
+        seeds::Union{Nothing, Tuple{Vararg{AbstractVector}}} = nothing,
+        min_length::Int = 2,
+        stepsize::Union{Nothing, Float64} = nothing
+    ) where {D, F}
 
-    num    = 10
+    num = 10
     nstart = ceil(Int, num * min_density)
-    nend   = ceil(Int, num * max_density)
-    rng    = upper .- lower
-    incstart   = rng ./ nstart
-    irangecs   = nstart ./ rng .* (1 - eps())
-    irangece   = nend   ./ rng .* (1 - eps())
+    nend = ceil(Int, num * max_density)
+    rng = upper .- lower
+    incstart = rng ./ nstart
+    irangecs = nstart ./ rng .* (1 - eps())
+    irangece = nend ./ rng .* (1 - eps())
     stepsize = isnothing(stepsize) ? min(norm(rng) / (nend * 10), 0.05) : stepsize
     maxvert = ceil(Int, 2 * norm(rng) / stepsize)
 
     # Pre-allocate working buffers (reused across all trace! calls)
     verts_f = Matrix{Float64}(undef, D, maxvert)
     verts_b = Matrix{Float64}(undef, D, maxvert)
-    pos     = Vector{Float64}(undef, D)
-    x_buf   = Vector{Float64}(undef, D)
+    pos = Vector{Float64}(undef, D)
+    x_buf = Vector{Float64}(undef, D)
 
     dims_start = ntuple(_ -> nstart, Val(D))
-    dims_end   = ntuple(_ -> nend,   Val(D))
-    startgrid  = falses(dims_start)
-    endgrid    = falses(dims_end)
+    dims_end = ntuple(_ -> nend, Val(D))
+    startgrid = falses(dims_start)
+    endgrid = falses(dims_end)
 
     seed_list = if isnothing(seeds)
         rc_list = collect(CartesianIndices(startgrid))
@@ -156,10 +161,10 @@ function stream(::Val{D}, lower::Vector{<:Real}, upper::Vector{<:Real}, u::F;
         return ncols
     end
 
-    B   = 100_000
+    B = 100_000
     mat = Matrix{Float64}(undef, D, B)
-    x0  = Vector{Float64}(undef, D)
-    n   = 0
+    x0 = Vector{Float64}(undef, D)
+    n = 0
 
     for item in seed_list
         if item isa CartesianIndex
@@ -177,7 +182,7 @@ function stream(::Val{D}, lower::Vector{<:Real}, upper::Vector{<:Real}, u::F;
         end
         startgrid[ci] = true
 
-        nf = trace!(verts_f, pos, x_buf, x0, u, stepsize, maxvert, lower, upper,  1)
+        nf = trace!(verts_f, pos, x_buf, x0, u, stepsize, maxvert, lower, upper, 1)
         nb = trace!(verts_b, pos, x_buf, x0, u, stepsize, maxvert, lower, upper, -1)
 
         if !allow_collisions
@@ -198,7 +203,7 @@ function stream(::Val{D}, lower::Vector{<:Real}, upper::Vector{<:Real}, u::F;
                     mat[:, n + nb_t + j - 1] .= verts_f[:, j]
                 end
                 n += ncols
-                mat[:, n+1] .= NaN
+                mat[:, n + 1] .= NaN
                 n += 1
             end
         else
@@ -215,11 +220,11 @@ function stream(::Val{D}, lower::Vector{<:Real}, upper::Vector{<:Real}, u::F;
             @views for j in 2:nf
                 mat[:, n + nb + j - 1] .= verts_f[:, j]
             end
-            ncols = trim_count(view(mat, :, n+1:n+raw), raw; allow_collisions = true)
+            ncols = trim_count(view(mat, :, (n + 1):(n + raw)), raw; allow_collisions = true)
 
             if ncols > min_length
                 n += ncols
-                mat[:, n+1] .= NaN
+                mat[:, n + 1] .= NaN
                 n += 1
             end
         end
